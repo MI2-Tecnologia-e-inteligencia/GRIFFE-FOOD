@@ -3,13 +3,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Griffe Food · Abertura</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f2f5f1;color:#172c23;font:16px system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#f8f7f2;color:#172c23;font:1rem/1.55 "Atkinson Hyperlegible",system-ui,sans-serif}
 header{background:#153b2e;color:#fff;padding:2rem max(1.25rem,calc((100% - 940px)/2))}
 header p{margin:0;color:#b3dbbf}h1{margin:.25rem 0}main{max-width:980px;margin:auto;padding:1.25rem;display:grid;gap:1rem;grid-template-columns:1.1fr 1fr}
 section,form{background:white;border:1px solid #d9e4da;border-radius:1rem;padding:1.25rem}h2{margin-top:0}
 label{display:grid;gap:.35rem;margin-bottom:1rem}input,select,button{font:inherit;border-radius:.5rem;border:1px solid #7b9583;padding:.65rem}
-button{background:#19523c;color:#fff;cursor:pointer}article+article{border-top:1px solid #d9e4da;margin-top:1rem;padding-top:1rem}
+button{background:#087457;color:#fff;cursor:pointer}article+article{border-top:1px solid #d9e4da;margin-top:1rem;padding-top:1rem}
 small{color:#466152}@media(max-width:660px){main{grid-template-columns:1fr}}
 
 .week{grid-column:1/-1;min-width:0}.weekbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem}.weekbar h2{margin:0}.controls{display:flex;gap:.4rem;flex-wrap:wrap}
@@ -17,6 +18,11 @@ small{color:#466152}@media(max-width:660px){main{grid-template-columns:1fr}}
 th,td{padding:.55rem;border-bottom:1px solid #d9e4da}th:first-child{position:sticky;left:0;background:white;text-align:left;min-width:135px;z-index:1}
 .day{width:100%;background:#edf2ee;color:#274737;padding:.42rem;min-height:44px;font-size:.85rem}.day[data-status="done"]{background:#d8f3de}.day[data-status="pending"]{background:#fff0c6}.day[data-status="blocked"]{background:#ffe0dc;color:#82291e}.day[aria-pressed="true"]{outline:2px solid #19523c;outline-offset:2px}
 progress{width:100%;accent-color:#36815b}.brand-form{padding:.85rem 0 0;border:0;display:flex;align-items:end;gap:.65rem;flex-wrap:wrap}.brand-form label{margin:0}
+
+.assistant-launch{position:fixed;right:1rem;bottom:1rem;z-index:3;border-radius:2rem;padding:.7rem 1rem}
+.assistant{position:fixed;inset:auto 1rem 1rem auto;margin:0;width:min(24rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;border:1px solid #87a096;border-radius:1rem;background:#fffefa;color:#172c23;padding:1rem}
+.assistant::backdrop{background:#172c2355}.assistant h2{margin:0}.assistant-actions{display:grid;gap:.55rem;margin-block:1rem}.assistant button{min-height:44px}.assistant #assistant-answer{white-space:pre-line}
+tr[data-subbrand] th{padding-left:1.5rem}
 </style>
 <header><p>Griffe Food · Demonstração</p><h1>Checklist de abertura</h1></header>
 <main>
@@ -42,5 +48,16 @@ progress{width:100%;accent-color:#36815b}.brand-form{padding:.85rem 0 0;border:0
 </form>
 <section aria-labelledby="summary"><h2 id="summary">Painel de hoje</h2><div id="dashboard" aria-live="polite"></div></section>
 </main>
+<button class="assistant-launch" id="assistant-launch" type="button" aria-haspopup="dialog">Assistente de operações</button>
+<dialog class="assistant" id="assistant" aria-labelledby="assistant-title">
+<h2 id="assistant-title">Assistente de operações</h2>
+<p><small>Demonstração · consulta registros deste navegador.</small></p>
+<div class="assistant-actions">
+<button type="button" data-days="1">Quem ficou sem checklist ontem?</button>
+<button type="button" data-days="2">Quem ficou sem checklist nos últimos dois dias?</button>
+</div>
+<p id="assistant-answer" role="status"></p>
+<form method="dialog"><button>Fechar</button></form>
+</dialog>
 <script type="module" src="./app.mjs"></script>
 </html>
