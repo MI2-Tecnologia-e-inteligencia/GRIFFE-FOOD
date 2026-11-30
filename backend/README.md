@@ -2,6 +2,10 @@
 
 O Worker consulta o D1 e é a fonte das respostas. O ciclo periódico roda independentemente dos modelos. A rota interna de demonstração POST /api/agent/ask aceita o campo JSON question e usa as mesmas credenciais do Worker. Para perguntas reconhecidas, a resposta é calculada localmente. Em consultas ambíguas do vocabulário admitido, Gemini Flash-Lite pode classificar o período, com Workers AI como fallback. A saída do modelo é restrita a 0, 1 ou 2 e nunca executa ações.
 
+## Autorização do ambiente
+
+O binding de serviço `SECURITY_POLICY` recebe, por POST em `/authorize`, o JSON `{ action, brandId, requestId }` e retorna `{ allowed: true }` para autorizar. O adapter usa uma interface genérica; o serviço do ambiente precisa implementar ou adaptar esse contrato. Ausência de binding, erro, resposta inválida ou negativa bloqueiam a operação. O token atual identifica a integração de serviço. As ações de leitura de grupo requerem autorização explícita de grupo; uma decisão para gravar ou consultar ausência de uma marca recebe seu ID. O ciclo agendado é autorizado separadamente. Chamadas a modelos requerem autorização geral e individual; uma negativa encerra a cadeia de provedores.
+
 ## Configuração e proteção
 
 - GEMINI_API_KEY é segredo do Worker. CHECKLIST_API_TOKEN é uma credencial de serviço e fica exclusivamente no servidor.
