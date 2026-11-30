@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Griffe Food · Abertura</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f1;color:#172c23;font:16px system-ui,sans-serif}
+header{background:#153b2e;color:#fff;padding:2rem max(1.25rem,calc((100% - 940px)/2))}
+header p{margin:0;color:#b3dbbf}h1{margin:.25rem 0}main{max-width:980px;margin:auto;padding:1.25rem;display:grid;gap:1rem;grid-template-columns:1.1fr 1fr}
+section,form{background:white;border:1px solid #d9e4da;border-radius:1rem;padding:1.25rem}h2{margin-top:0}
+label{display:grid;gap:.35rem;margin-bottom:1rem}input,select,button{font:inherit;border-radius:.5rem;border:1px solid #7b9583;padding:.65rem}
+button{background:#19523c;color:#fff;cursor:pointer}article+article{border-top:1px solid #d9e4da;margin-top:1rem;padding-top:1rem}
+small{color:#466152}@media(max-width:660px){main{grid-template-columns:1fr}}
+</style>
+<header><p>Griffe Food · Demonstração</p><h1>Checklist de abertura</h1></header>
+<main>
+<form id="checklist">
+<h2>Registrar checagem</h2>
+<label>Marca<select id="brand"></select></label>
+<label>Responsável fictício<input id="operator" required maxlength="80"></label>
+<div id="items"></div>
+<button>Registrar checagem</button>
+<p id="feedback" role="status"></p>
+<small>Dados fictícios. Os registros ficam neste navegador.</small>
+</form>
+<section aria-labelledby="summary"><h2 id="summary">Painel de hoje</h2><div id="dashboard" aria-live="polite"></div></section>
+</main>
+<script type="module" src="./app.mjs"></script>
+</html>
