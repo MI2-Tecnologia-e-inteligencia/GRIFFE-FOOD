@@ -1,14 +1,12 @@
 import { summarize } from '../opening.mjs';
 
+import { localClock, missingChecks, openingAlerts, runOpeningCycle } from './agent.mjs';
+
 const response = (data, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 
 function businessDate(now) {
-  const parts = new Intl.DateTimeFormat('en', {
-    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(now);
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  return [values.year, values.month, values.day].join('-');
+  return localClock(now).date;
 }
 
 async function authorized(request, secret) {
@@ -89,6 +87,9 @@ async function dashboard(db, date) {
 }
 
 export default {
+  async scheduled(controller, env) {
+    await runOpeningCycle(env.DB, new Date(controller.scheduledTime));
+  },
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (!env.DB || !env.CHECKLIST_API_TOKEN) return response({ error: 'Serviço indisponível.' }, 503);
@@ -97,6 +98,21 @@ export default {
       const now = new Date();
       if (request.method === 'GET' && path === '/api/opening') {
         return await dashboard(env.DB, businessDate(now));
+      }
+      if (request.method === 'GET' && path === '/api/agent/missing') {
+        const params = new URL(request.url).searchParams;
+        const days = params.get('days') ?? '1';
+        const brandId = params.get('brand');
+        if (!['1', '2'].includes(days) || (brandId !== null && (!brandId || brandId.length > 80))) {
+          return response({ error: 'Consulta inválida.' }, 400);
+        }
+        if (brandId && !(await env.DB.prepare('SELECT id FROM brands WHERE id = ?').bind(brandId).first())) {
+          return response({ error: 'Marca não encontrada.' }, 404);
+        }
+        return response(await missingChecks(env.DB, now, Number(days), brandId));
+      }
+      if (request.method === 'GET' && path === '/api/agent/alerts') {
+        return response(await openingAlerts(env.DB, now));
       }
       if (request.method === 'GET' && path === '/api/brands') {
         const { results } = await env.DB.prepare('SELECT id, name, items FROM brands ORDER BY name, id').all();
