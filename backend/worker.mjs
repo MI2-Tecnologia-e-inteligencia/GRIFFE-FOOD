@@ -1,3 +1,4 @@
+import { operationAllowed } from './security-policy.mjs';
 import { answerChecklist } from './assistant.mjs';
 import { summarize } from '../opening.mjs';
 
@@ -5,6 +6,8 @@ import { localClock, missingChecks, openingAlerts, runOpeningCycle } from './age
 
 const response = (data, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+
+const denied = () => response({ error: 'Acesso negado.' }, 403);
 
 function businessDate(now) {
   return localClock(now).date;
@@ -56,7 +59,7 @@ async function readJson(request) {
 
 }
 
-async function register(request, db, now) {
+async function register(request, env, now) {
   const payload = await readJson(request);
   if (payload instanceof Response) return payload;
   const { data } = payload;
@@ -66,6 +69,8 @@ async function register(request, db, now) {
       !answers || typeof answers !== 'object' || Array.isArray(answers)) {
     return response({ error: 'Checklist inválido.' }, 400);
   }
+  if (!(await operationAllowed(env, 'opening:write', brandId))) return denied();
+  const db = env.DB;
   const brand = await db.prepare('SELECT items FROM brands WHERE id = ?').bind(brandId).first();
   if (!brand) return response({ error: 'Marca não encontrada.' }, 404);
   const items = JSON.parse(brand.items);
@@ -97,6 +102,7 @@ async function dashboard(db, date) {
 
 export default {
   async scheduled(controller, env) {
+    if (!(await operationAllowed(env, 'opening:cycle'))) return;
     await runOpeningCycle(env.DB, new Date(controller.scheduledTime));
   },
   async fetch(request, env) {
@@ -106,6 +112,7 @@ export default {
       if (!(await authorized(request, env.CHECKLIST_API_TOKEN))) return response({ error: 'Acesso negado.' }, 401);
       const now = new Date();
       if (request.method === 'POST' && path === '/api/agent/ask') {
+        if (!(await operationAllowed(env, 'assistant:read'))) return denied();
         const payload = await readJson(request);
         if (payload instanceof Response) return payload;
         const question = payload.data?.question;
@@ -115,6 +122,7 @@ export default {
         return response(await answerChecklist(env, now, question));
       }
       if (request.method === 'GET' && path === '/api/opening') {
+        if (!(await operationAllowed(env, 'opening:read'))) return denied();
         return await dashboard(env.DB, businessDate(now));
       }
       if (request.method === 'GET' && path === '/api/agent/missing') {
@@ -124,19 +132,22 @@ export default {
         if (!['1', '2'].includes(days) || (brandId !== null && (!brandId || brandId.length > 80))) {
           return response({ error: 'Consulta inválida.' }, 400);
         }
+        if (!(await operationAllowed(env, 'opening:missing:read', brandId))) return denied();
         if (brandId && !(await env.DB.prepare('SELECT id FROM brands WHERE id = ?').bind(brandId).first())) {
           return response({ error: 'Marca não encontrada.' }, 404);
         }
         return response(await missingChecks(env.DB, now, Number(days), brandId));
       }
       if (request.method === 'GET' && path === '/api/agent/alerts') {
+        if (!(await operationAllowed(env, 'alerts:read'))) return denied();
         return response(await openingAlerts(env.DB, now));
       }
       if (request.method === 'GET' && path === '/api/brands') {
+        if (!(await operationAllowed(env, 'brands:read'))) return denied();
         const { results } = await env.DB.prepare('SELECT id, name, items FROM brands ORDER BY name, id').all();
         return response({ brands: results.map(brand => ({ ...brand, items: JSON.parse(brand.items) })) });
       }
-      if (request.method === 'POST' && path === '/api/opening') return await register(request, env.DB, now);
+      if (request.method === 'POST' && path === '/api/opening') return await register(request, env, now);
       return response({ error: 'Rota não encontrada.' }, 404);
     } catch {
       return response({ error: 'Falha ao processar o checklist.' }, 500);
