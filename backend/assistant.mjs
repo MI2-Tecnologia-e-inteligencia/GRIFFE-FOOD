@@ -1,3 +1,4 @@
+import { operationAllowed } from './security-policy.mjs';
 import { missingChecks } from './agent.mjs';
 
 const allowed = new Set(('quem ficou ficando esta estao sem checklist check list checagem checagens abertura ' +
@@ -64,12 +65,14 @@ export async function answerChecklist(env, now, question) {
 
   if (days === null) {
     if (!words.some(word => ['anterior', 'anteriores'].includes(word))) return unsupported;
+    if (!(await operationAllowed(env, 'model:use'))) return unsupported;
     // Send only controlled vocabulary. Names, records and original text stay in the Worker.
     for (const [name, active, run] of [
       ['gemini', env.GEMINI_API_KEY, gemini],
       ['workers-ai', env.AI, workersAI],
     ]) {
       if (!active) continue;
+      if (!(await operationAllowed(env, 'model:use:' + name))) return unsupported;
       try {
         if (!(await reserve(env, now, name))) continue;
         days = await run(env, prompt + phrase);
