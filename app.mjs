@@ -1,6 +1,6 @@
 import { summarize, operationalSignals, recurringHypothesis } from './opening.mjs';
 
-const demoBrands = [
+const sampleTemplates = [
   { id: 'a', name: 'Marca A', deadline: 600, items: [
     { label: 'Equipamentos prontos', critical: true },
     { label: 'Embalagens conferidas', critical: false },
@@ -9,6 +9,16 @@ const demoBrands = [
     { label: 'Tela de pedidos operante', critical: true },
     { label: 'Área de preparo limpa', critical: true },
   ] },
+];
+
+const demoBrands = [
+  { ...sampleTemplates[0], id: 'ldp', name: 'LDP', deadline: null },
+  { ...sampleTemplates[1], id: 'gpb', name: 'GPB', deadline: null },
+  { ...sampleTemplates[0], id: 'dell-iris', name: 'DELL’IRIS', deadline: null },
+  { ...sampleTemplates[0], id: 'mk-salgados', name: 'MK SALGADOS', parent: 'multikitchen', deadline: null },
+  { ...sampleTemplates[0], id: 'escondidao', name: 'ESCONDIDÃO', parent: 'multikitchen', deadline: null },
+  { ...sampleTemplates[0], id: 'senhora-brasileira', name: 'SENHORA BRASILEIRA', parent: 'multikitchen', deadline: null },
+  { ...sampleTemplates[0], id: 'royal-parma', name: 'ROYAL PARMA', setup: true, deadline: null },
 ];
 
 const brandKey = 'griffe-opening-brands-v1';
@@ -21,7 +31,8 @@ function configuredBrands() {
   }
 }
 const customBrands = configuredBrands();
-const brands = [...demoBrands, ...customBrands];
+const brands = [...demoBrands, ...customBrands.filter(brand => !demoBrands.some(demo =>
+  demo.name.localeCompare(brand.name, 'pt-BR', { sensitivity: 'base' }) === 0))];
 
 const form = document.querySelector('#checklist');
 const brandInput = document.querySelector('#brand');
@@ -91,6 +102,7 @@ function renderDashboard() {
     const heading = document.createElement('strong');
     heading.textContent = brand.name;
     card.append(heading);
+    if (brand.setup && !current) { card.append(' · Implantação'); dashboard.append(card); continue; }
     const lines = [summarize(current)];
     if (current) {
       lines.push(current.operator + ' · ' + current.time);
@@ -99,6 +111,7 @@ function renderDashboard() {
     if (brand.deadline !== null) {
       lines.push(...operationalSignals(current, minute, brand.deadline, prior));
     }
+    if (brand.deadline === null && current?.pending.some(item => item.critical)) lines.push('Há item crítico pendente.');
     const hypothesis = brand.deadline === null ? null : recurringHypothesis(prior, brand.deadline);
     if (hypothesis) lines.push(hypothesis);
     for (const line of lines) {
@@ -139,10 +152,17 @@ function renderWeek() {
   }
   const body = table.createTBody();
   for (const brand of brands) {
+    if (brand.id === 'mk-salgados') {
+      const heading = body.insertRow().insertCell();
+      heading.colSpan = 8;
+      heading.textContent = 'MULTIKITCHEN';
+      heading.style.textAlign = 'left';
+    }
     const row = body.insertRow();
+    if (brand.parent) row.dataset.subbrand = brand.parent;
     const name = document.createElement('th');
     name.scope = 'row';
-    name.textContent = brand.name;
+    name.textContent = brand.name + (brand.setup ? ' · Implantação' : '');
     row.append(name);
     const latest = new Map(records.filter(entry => entry.brand === brand.id).map(entry => [entry.day, entry]));
     const checked = keys.filter(key => latest.has(key)).length;
@@ -244,3 +264,20 @@ renderSelection();
 renderWeek();
 renderDashboard();
 setInterval(renderDashboard, 60000);
+
+const assistant = document.querySelector('#assistant');
+document.querySelector('#assistant-launch').addEventListener('click', () => assistant.showModal());
+for (const suggestion of assistant.querySelectorAll('[data-days]')) {
+  suggestion.addEventListener('click', () => {
+    const today = localNoon(todayKey());
+    const days = Array.from({ length: Number(suggestion.dataset.days) }, (_, index) =>
+      dayFormat.format(plusDays(today, -index - 1)));
+    const consulted = brands.filter(brand => !brand.setup);
+    const missing = consulted.filter(brand =>
+      days.every(day => !records.some(record => record.brand === brand.id && record.day === day)));
+    const names = missing.map(brand => brand.name).join(', ');
+    document.querySelector('#assistant-answer').textContent = names
+      ? 'Sem registro em ' + days.join(' e ') + ': ' + names + '. Ausência de registro não indica atraso sem uma escala confirmada.'
+      : 'Nenhuma marca consultada ficou sem registro em todos os dias: ' + days.join(' e ') + '.';
+  });
+}
