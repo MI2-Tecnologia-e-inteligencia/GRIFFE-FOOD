@@ -1,9 +1,10 @@
+import { answerChecklist } from './assistant.mjs';
 import { summarize } from '../opening.mjs';
 
 import { localClock, missingChecks, openingAlerts, runOpeningCycle } from './agent.mjs';
 
 const response = (data, status = 200) =>
-  Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+  Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 
 function businessDate(now) {
   return localClock(now).date;
@@ -26,7 +27,7 @@ async function authorized(request, secret) {
   return crypto.subtle.verify('HMAC', key, signature, challenge);
 }
 
-async function register(request, db, now) {
+async function readJson(request) {
   if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     return response({ error: 'Envie JSON.' }, 415);
   }
@@ -48,9 +49,17 @@ async function register(request, db, now) {
       body += decoder.decode(value, { stream: true });
     }
     data = JSON.parse(body + decoder.decode());
+    return { data };
   } catch {
     return response({ error: 'JSON inválido.' }, 400);
   }
+
+}
+
+async function register(request, db, now) {
+  const payload = await readJson(request);
+  if (payload instanceof Response) return payload;
+  const { data } = payload;
   const { brandId, operator, answers } = data ?? {};
   if (typeof brandId !== 'string' || brandId.length > 80 ||
       typeof operator !== 'string' || !operator.trim() || operator.trim().length > 80 ||
@@ -96,6 +105,15 @@ export default {
     try {
       if (!(await authorized(request, env.CHECKLIST_API_TOKEN))) return response({ error: 'Acesso negado.' }, 401);
       const now = new Date();
+      if (request.method === 'POST' && path === '/api/agent/ask') {
+        const payload = await readJson(request);
+        if (payload instanceof Response) return payload;
+        const question = payload.data?.question;
+        if (typeof question !== 'string' || !question.trim() || question.length > 160) {
+          return response({ error: 'Pergunta inválida.' }, 400);
+        }
+        return response(await answerChecklist(env, now, question));
+      }
       if (request.method === 'GET' && path === '/api/opening') {
         return await dashboard(env.DB, businessDate(now));
       }
