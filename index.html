@@ -11,17 +11,34 @@ section,form{background:white;border:1px solid #d9e4da;border-radius:1rem;paddin
 label{display:grid;gap:.35rem;margin-bottom:1rem}input,select,button{font:inherit;border-radius:.5rem;border:1px solid #7b9583;padding:.65rem}
 button{background:#19523c;color:#fff;cursor:pointer}article+article{border-top:1px solid #d9e4da;margin-top:1rem;padding-top:1rem}
 small{color:#466152}@media(max-width:660px){main{grid-template-columns:1fr}}
+
+.week{grid-column:1/-1;min-width:0}.weekbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem}.weekbar h2{margin:0}.controls{display:flex;gap:.4rem;flex-wrap:wrap}
+.scroll{overflow:auto;margin-top:1rem}.scroll table{border-collapse:separate;border-spacing:0;width:100%;min-width:780px;text-align:center}
+th,td{padding:.55rem;border-bottom:1px solid #d9e4da}th:first-child{position:sticky;left:0;background:white;text-align:left;min-width:135px;z-index:1}
+.day{width:100%;background:#edf2ee;color:#274737;padding:.42rem;min-height:44px;font-size:.85rem}.day[data-status="done"]{background:#d8f3de}.day[data-status="pending"]{background:#fff0c6}.day[data-status="blocked"]{background:#ffe0dc;color:#82291e}.day[aria-pressed="true"]{outline:2px solid #19523c;outline-offset:2px}
+progress{width:100%;accent-color:#36815b}.brand-form{padding:.85rem 0 0;border:0;display:flex;align-items:end;gap:.65rem;flex-wrap:wrap}.brand-form label{margin:0}
 </style>
 <header><p>Griffe Food · Demonstração</p><h1>Checklist de abertura</h1></header>
 <main>
+<section class="week" aria-labelledby="week-title">
+<div class="weekbar"><h2 id="week-title">Calendário de abertura</h2><div class="controls">
+<button id="previous" type="button">Anterior</button><button id="current" type="button">Hoje</button><button id="next" type="button">Próxima</button>
+</div></div>
+<p id="week-range" aria-live="polite"></p>
+<div class="scroll" tabindex="0" aria-label="Grade semanal"><table id="week-table" aria-label="Abertura do delivery por marca e dia"></table></div>
+<p><small>O progresso conta dias com checagem registrada. Os turnos e horários de cada marca ainda precisam ser confirmados.</small></p>
+<form id="brand-form" class="brand-form"><label>Nome da marca<input id="brand-name" maxlength="80" required></label><button>Adicionar marca</button></form>
+<p id="brand-feedback" role="status"></p>
+</section>
 <form id="checklist">
-<h2>Registrar checagem</h2>
+<h2 id="check-title">Registrar checagem</h2>
+<p id="check-details"></p>
 <label>Marca<select id="brand"></select></label>
 <label>Responsável fictício<input id="operator" required maxlength="80"></label>
 <div id="items"></div>
 <button>Registrar checagem</button>
 <p id="feedback" role="status"></p>
-<small>Dados fictícios. Os registros ficam neste navegador.</small>
+<small>Demonstração. O cadastro e os registros ficam neste navegador.</small>
 </form>
 <section aria-labelledby="summary"><h2 id="summary">Painel de hoje</h2><div id="dashboard" aria-live="polite"></div></section>
 </main>
