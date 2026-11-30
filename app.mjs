@@ -1,6 +1,6 @@
 import { summarize, operationalSignals, recurringHypothesis } from './opening.mjs';
 
-const brands = [
+const demoBrands = [
   { id: 'a', name: 'Marca A', deadline: 600, items: [
     { label: 'Equipamentos prontos', critical: true },
     { label: 'Embalagens conferidas', critical: false },
@@ -10,6 +10,18 @@ const brands = [
     { label: 'Área de preparo limpa', critical: true },
   ] },
 ];
+
+const brandKey = 'griffe-opening-brands-v1';
+function configuredBrands() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(brandKey) ?? '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+const customBrands = configuredBrands();
+const brands = [...demoBrands, ...customBrands];
 
 const form = document.querySelector('#checklist');
 const brandInput = document.querySelector('#brand');
@@ -21,6 +33,21 @@ const key = 'griffe-opening-demo-v1';
 const zone = 'America/Sao_Paulo';
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: zone });
 const timeFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const todayKey = () => dayFormat.format(new Date());
+const weekdayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: zone });
+function localNoon(key) {
+  const [day, month, year] = key.split('/').map(Number);
+  return new Date(Date.UTC(year, month - 1, day, 15));
+}
+function plusDays(date, count) {
+  return new Date(date.getTime() + count * 86400000);
+}
+function startOfWeek(key) {
+  const date = localNoon(key);
+  return plusDays(date, -((date.getUTCDay() + 6) % 7));
+}
+let weekStart = startOfWeek(todayKey());
+let selectedDay = todayKey();
 const selectedBrand = () => brands.find(brand => brand.id === brandInput.value);
 const minuteOf = time => {
   const [hour, minute] = time.split(':').map(Number);
@@ -69,8 +96,10 @@ function renderDashboard() {
       lines.push(current.operator + ' · ' + current.time);
       if (current.pending.length) lines.push('Pendências: ' + current.pending.map(item => item.label).join(', '));
     }
-    lines.push(...operationalSignals(current, minute, brand.deadline, prior));
-    const hypothesis = recurringHypothesis(prior, brand.deadline);
+    if (brand.deadline !== null) {
+      lines.push(...operationalSignals(current, minute, brand.deadline, prior));
+    }
+    const hypothesis = brand.deadline === null ? null : recurringHypothesis(prior, brand.deadline);
     if (hypothesis) lines.push(hypothesis);
     for (const line of lines) {
       const paragraph = document.createElement('p');
@@ -82,9 +111,110 @@ function renderDashboard() {
 }
 
 for (const brand of brands) brandInput.add(new Option(brand.name, brand.id));
-brandInput.addEventListener('change', renderItems);
+function renderSelection() {
+  const editable = selectedDay === todayKey();
+  document.querySelector('#check-title').textContent = editable ? 'Registrar checagem' : 'Consultar checagem';
+  const record = records.findLast(entry => entry.brand === brandInput.value && entry.day === selectedDay);
+  document.querySelector('#check-details').textContent = selectedDay + (record
+    ? ' · ' + record.operator + ' · ' + record.time + (record.pending.length ? ' · Pendências: ' + record.pending.map(item => item.label).join(', ') : '')
+    : ' · Sem registro');
+  operator.disabled = !editable;
+  form.querySelector('button').disabled = !editable;
+  renderItems();
+  for (const input of items.querySelectorAll('select')) input.disabled = !editable;
+}
+
+function renderWeek() {
+  const table = document.querySelector('#week-table');
+  const days = Array.from({ length: 7 }, (_, index) => plusDays(weekStart, index));
+  const keys = days.map(day => dayFormat.format(day));
+  document.querySelector('#week-range').textContent = keys[0] + ' a ' + keys[6];
+  table.replaceChildren();
+  const header = table.createTHead().insertRow();
+  for (const label of ['Marca', ...days.map(day => weekdayFormat.format(day))]) {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = label;
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const brand of brands) {
+    const row = body.insertRow();
+    const name = document.createElement('th');
+    name.scope = 'row';
+    name.textContent = brand.name;
+    row.append(name);
+    const latest = new Map(records.filter(entry => entry.brand === brand.id).map(entry => [entry.day, entry]));
+    const checked = keys.filter(key => latest.has(key)).length;
+    const bar = document.createElement('progress');
+    bar.max = 7;
+    bar.value = checked;
+    bar.setAttribute('aria-label', brand.name + ': ' + checked + ' de 7 dias registrados');
+    const count = document.createElement('small');
+    count.textContent = checked + '/7 dias registrados';
+    name.append(bar, count);
+    for (const key of keys) {
+      const entry = latest.get(key);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'day';
+      button.dataset.status = !entry ? 'empty' : entry.pending.some(item => item.critical) ? 'blocked' : entry.pending.length ? 'pending' : 'done';
+      button.textContent = {empty:'Sem registro', blocked:'Retida', pending:'Pendência', done:'Concluída'}[button.dataset.status];
+      button.setAttribute('aria-label', brand.name + ', ' + key + ': ' + button.textContent);
+      button.setAttribute('aria-pressed', String(brand.id === brandInput.value && key === selectedDay));
+      button.addEventListener('click', () => {
+        table.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-pressed', 'true');
+        brandInput.value = brand.id;
+        selectedDay = key;
+        feedback.textContent = '';
+        renderSelection();
+      });
+      row.insertCell().append(button);
+    }
+  }
+}
+
+document.querySelector('#previous').onclick = () => { weekStart = plusDays(weekStart, -7); renderWeek(); };
+document.querySelector('#next').onclick = () => { weekStart = plusDays(weekStart, 7); renderWeek(); };
+document.querySelector('#current').onclick = () => {
+  selectedDay = todayKey();
+  weekStart = startOfWeek(selectedDay);
+  renderSelection();
+  renderWeek();
+};
+brandInput.addEventListener('change', () => { renderSelection(); renderWeek(); });
+document.querySelector('#brand-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = document.querySelector('#brand-name');
+  const message = document.querySelector('#brand-feedback');
+  const name = input.value.trim();
+  if (!name || brands.some(brand => brand.name.localeCompare(name, 'pt-BR', { sensitivity: 'base' }) === 0)) {
+    message.textContent = 'Informe um nome de marca ainda não cadastrado.';
+    return;
+  }
+  const brand = { id: crypto.randomUUID(), name, deadline: null, items: demoBrands[0].items };
+  try {
+    localStorage.setItem(brandKey, JSON.stringify([...customBrands, brand]));
+  } catch {
+    message.textContent = 'Não foi possível salvar a marca neste navegador.';
+    return;
+  }
+  customBrands.push(brand);
+  brands.push(brand);
+  brandInput.add(new Option(name, brand.id));
+  brandInput.value = brand.id;
+  selectedDay = todayKey();
+  weekStart = startOfWeek(selectedDay);
+  input.value = '';
+  message.textContent = 'Marca adicionada com checklist de exemplo.';
+  renderSelection();
+  renderWeek();
+  renderDashboard();
+});
 form.addEventListener('submit', event => {
   event.preventDefault();
+  if (selectedDay !== todayKey()) { renderSelection(); return; }
   const name = operator.value.trim();
   if (!name) {
     feedback.textContent = 'Informe um responsável fictício.';
@@ -106,9 +236,11 @@ form.addEventListener('submit', event => {
   }
   records = next;
   feedback.textContent = 'Checagem registrada.';
-  renderItems();
+  renderSelection();
+  renderWeek();
   renderDashboard();
 });
-renderItems();
+renderSelection();
+renderWeek();
 renderDashboard();
 setInterval(renderDashboard, 60000);
