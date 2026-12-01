@@ -1,0 +1,22 @@
+{
+  "brands": [
+    {
+      "id": "a",
+      "name": "Marca A",
+      "deadline": 600,
+      "items": [
+        { "label": "Equipamentos prontos", "critical": true },
+        { "label": "Embalagens conferidas", "critical": false }
+      ]
+    },
+    {
+      "id": "b",
+      "name": "Marca B",
+      "deadline": 660,
+      "items": [
+        { "label": "Tela de pedidos operante", "critical": true },
+        { "label": "Área de preparo limpa", "critical": true }
+      ]
+    }
+  ]
+}

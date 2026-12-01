@@ -1,23 +1,32 @@
 import { summarize, operationalSignals, recurringHypothesis } from './opening.mjs';
 
-const brands = [
-  { id: 'a', name: 'Marca A', deadline: 600, items: [
-    { label: 'Equipamentos prontos', critical: true },
-    { label: 'Embalagens conferidas', critical: false },
-  ] },
-  { id: 'b', name: 'Marca B', deadline: 660, items: [
-    { label: 'Tela de pedidos operante', critical: true },
-    { label: 'Área de preparo limpa', critical: true },
-  ] },
-];
-
 const form = document.querySelector('#checklist');
 const brandInput = document.querySelector('#brand');
 const operator = document.querySelector('#operator');
 const items = document.querySelector('#items');
 const dashboard = document.querySelector('#dashboard');
 const feedback = document.querySelector('#feedback');
-const key = 'griffe-opening-demo-v1';
+
+let brands;
+let demo;
+try {
+  const response = await fetch('./config.json');
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  brands = (await response.json()).brands;
+  demo = response.headers.get('X-Config-Source') === 'example';
+} catch {
+  feedback.textContent = 'Configuração indisponível. Recarregue a página.';
+  form.querySelector('button').disabled = true;
+  throw new Error('config.json indisponível');
+}
+
+if (demo) {
+  document.querySelector('#tag').textContent = 'Griffe Food · Demonstração';
+  document.querySelector('#operator-label').textContent = 'Responsável fictício';
+  document.querySelector('#footnote').textContent = 'Dados fictícios. Os registros ficam neste navegador.';
+}
+// Armazenamento separado para não misturar registros de demonstração com os da configuração real.
+const key = demo ? 'griffe-opening-demo-v1' : 'griffe-opening-v1';
 const zone = 'America/Sao_Paulo';
 const dayFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: zone });
 const timeFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -87,7 +96,7 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   const name = operator.value.trim();
   if (!name) {
-    feedback.textContent = 'Informe um responsável fictício.';
+    feedback.textContent = demo ? 'Informe um responsável fictício.' : 'Informe o responsável.';
     return;
   }
   const brand = selectedBrand();

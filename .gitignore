@@ -1,0 +1,2 @@
+config/*.json
+!config/brands.example.json

@@ -12,16 +12,16 @@ label{display:grid;gap:.35rem;margin-bottom:1rem}input,select,button{font:inheri
 button{background:#19523c;color:#fff;cursor:pointer}article+article{border-top:1px solid #d9e4da;margin-top:1rem;padding-top:1rem}
 small{color:#466152}@media(max-width:660px){main{grid-template-columns:1fr}}
 </style>
-<header><p>Griffe Food · Demonstração</p><h1>Checklist de abertura</h1></header>
+<header><p id="tag">Griffe Food</p><h1>Checklist de abertura</h1></header>
 <main>
 <form id="checklist">
 <h2>Registrar checagem</h2>
 <label>Marca<select id="brand"></select></label>
-<label>Responsável fictício<input id="operator" required maxlength="80"></label>
+<label><span id="operator-label">Responsável</span><input id="operator" required maxlength="80"></label>
 <div id="items"></div>
 <button>Registrar checagem</button>
 <p id="feedback" role="status"></p>
-<small>Dados fictícios. Os registros ficam neste navegador.</small>
+<small id="footnote">Os registros ficam neste navegador.</small>
 </form>
 <section aria-labelledby="summary"><h2 id="summary">Painel de hoje</h2><div id="dashboard" aria-live="polite"></div></section>
 </main>
