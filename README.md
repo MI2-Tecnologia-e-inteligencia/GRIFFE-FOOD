@@ -1,5 +1,9 @@
 # Griffe Food
 
+## Backend Cloudflare preparado
+
+O backend próprio e o D1 exclusivo do Griffe Food estão documentados em [backend/README.md](backend/README.md). Cadastros reais são importados por configuração validada. A interface abaixo continua sendo demonstração local até sua integração com a API autenticada; não há uso do Cube Data MAIN.
+
 Aplicação de checklist de abertura por marca. A primeira versão é uma demonstração com dados fictícios e armazenamento no navegador.
 
 ## Executar

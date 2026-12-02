@@ -1,14 +1,15 @@
 {
   "name": "griffe-food-checklist",
   "main": "worker.mjs",
-  "compatibility_date": "2026-11-30",
+  "compatibility_date": "2026-12-02",
   "workers_dev": false,
   "preview_urls": false,
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "griffe-food-checklist",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "e5544b87-2f19-4088-bb51-c7b1a9bcb0ff",
+      "migrations_dir": "migrations"
     }
   ],
   "triggers": {
@@ -18,5 +19,19 @@
   },
   "ai": {
     "binding": "AI"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
+  },
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "APP_ORIGIN": "",
+    "SERVICE_API_ENABLED": "false",
+    "SERVICE_ALLOWED_ACTIONS": "[]",
+    "CYCLE_ENABLED": "false",
+    "MODEL_CALLS_ENABLED": "false",
+    "ASSISTANT_DAILY_CALLS": "0"
   }
 }

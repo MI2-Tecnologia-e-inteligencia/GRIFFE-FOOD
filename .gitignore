@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.local/
+griffe-backend-build/
+.dev.vars*
+.env*
+backend/config/*.json
+!backend/config/setup.example.json
+*.local.sql
