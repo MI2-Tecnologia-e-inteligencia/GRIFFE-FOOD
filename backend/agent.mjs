@@ -22,7 +22,7 @@ export async function missingChecks(db, now, days, brandId = null) {
   const dates = Array.from({ length: days }, (_, i) => offsetDate(today, i - days));
   const { results } = await db.prepare(`SELECT b.id, b.name
     FROM brands b
-    WHERE (? IS NULL OR b.id = ?) AND NOT EXISTS (
+    WHERE b.active=1 AND (? IS NULL OR b.id = ?) AND NOT EXISTS (
       SELECT 1 FROM opening_checks c
       WHERE c.brand_id = b.id AND c.business_date BETWEEN ? AND ?
     )
@@ -42,6 +42,7 @@ export async function runOpeningCycle(db, now) {
         PARTITION BY brand_id, business_date ORDER BY submitted_at DESC, rowid DESC
       ) AS position
     FROM opening_checks WHERE business_date BETWEEN ? AND ?
+      AND brand_id IN (SELECT id FROM brands WHERE active=1)
   )
   SELECT r.brand_id, r.business_date, r.submitted_at, r.answers, s.deadline_minute
     FROM ranked r LEFT JOIN opening_schedule s
@@ -50,7 +51,8 @@ export async function runOpeningCycle(db, now) {
     WHERE r.position = 1
     ORDER BY r.business_date DESC`).bind(offsetDate(date, -14), date).all();
   const { results: schedule } = await db.prepare(`SELECT brand_id, deadline_minute
-    FROM opening_schedule WHERE weekday = CAST(strftime('%w', ?) AS INTEGER)`).bind(date).all();
+    FROM opening_schedule WHERE weekday = CAST(strftime('%w', ?) AS INTEGER)
+      AND brand_id IN (SELECT id FROM brands WHERE active=1)`).bind(date).all();
   const current = new Map();
   const history = new Map();
   for (const row of results) {
@@ -84,17 +86,25 @@ export async function runOpeningCycle(db, now) {
       if (risk) add(id, 'risk', risk);
     }
   }
-  for (const { id, kind, message } of alerts) {
-    await db.prepare(`INSERT INTO opening_alerts (brand_id, business_date, kind, message, detected_at)
-      VALUES (?, ?, ?, ?, ?) ON CONFLICT (brand_id, business_date, kind) DO NOTHING`)
-      .bind(id, date, kind, message, now.toISOString()).run();
-  }
+  const desired = new Set(alerts.map(a=>JSON.stringify([a.id,a.kind])));
+  const {results: previous} = await db.prepare('SELECT brand_id,kind FROM opening_alerts WHERE business_date=? AND resolved_at IS NULL').bind(date).all();
+  const changes = previous.filter(a=>!desired.has(JSON.stringify([a.brand_id,a.kind]))).map(a=>
+    db.prepare('UPDATE opening_alerts SET resolved_at=? WHERE brand_id=? AND business_date=? AND kind=? AND resolved_at IS NULL')
+      .bind(now.toISOString(),a.brand_id,date,a.kind));
+  for (const {id,kind,message} of alerts) changes.push(
+    db.prepare(`INSERT INTO opening_alerts(brand_id,business_date,kind,message,detected_at,resolved_at)
+      VALUES(?,?,?,?,?,NULL) ON CONFLICT(brand_id,business_date,kind) DO UPDATE SET
+      message=excluded.message,detected_at=CASE WHEN opening_alerts.resolved_at IS NULL
+      THEN opening_alerts.detected_at ELSE excluded.detected_at END,resolved_at=NULL`)
+      .bind(id,date,kind,message,now.toISOString()));
+  if (changes.length) await db.batch(changes);
 }
 
 export async function openingAlerts(db, now) {
   const date = localClock(now).date;
   const { results } = await db.prepare(`SELECT a.brand_id, b.name, a.kind, a.message, a.detected_at
     FROM opening_alerts a JOIN brands b ON b.id = a.brand_id WHERE a.business_date = ?
+      AND a.resolved_at IS NULL AND b.active=1
     ORDER BY a.detected_at DESC, a.brand_id, a.kind`).bind(date).all();
   return { date, alerts: results };
 }

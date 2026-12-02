@@ -1,0 +1,24 @@
+name: Griffe Food backend
+on:
+  pull_request:
+  push:
+    branches: [feat/griffe-backend-foundation]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run backend:build
+      - run: npm run backend:migrate:local
+      - run: npm run backend:test:runtime
